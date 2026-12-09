@@ -3,6 +3,19 @@
 > **Use this when:** an organization grew by acquisition and runs several M365 tenants that must become one, except one business unit that must keep its data in-region (e.g. the EU) but still collaborate as one company.
 > **Platforms:** Microsoft 365, Entra ID cross-tenant sync / MTO, Intune, a third-party migration tool, Slack → Teams  ·  **Effort:** ~10-week program  ·  **Risk:** High
 
+## Contents
+- [Repository contents](#repository-contents)
+- [1. Overview & scope](#1-overview--scope)
+- [2. Review / discovery (Part A)](#2-review--discovery-part-a)
+- [3. Planning](#3-planning)
+- [4. Deployment / configuration](#4-deployment--configuration)
+- [5. Validation & testing](#5-validation--testing)
+- [6. Rollback](#6-rollback)
+- [7. Findings & exceptions](#7-findings--exceptions)
+- [8. Lessons learned](#8-lessons-learned)
+- [9. Close-out](#9-close-out)
+- [References](#references)
+
 ## Repository contents
 | Path | What it is |
 |---|---|
@@ -12,7 +25,6 @@
 | [`scripts/Get-TenantInventory.ps1`](scripts/Get-TenantInventory.ps1) | One-shot inventory per source tenant (users, licences, mailboxes, groups, Teams, domains) to CSV |
 | [`scripts/Get-MtoStatus.ps1`](scripts/Get-MtoStatus.ps1) | Read MTO membership and cross-tenant access partners via Graph |
 | [`templates/sow-outline.md`](templates/sow-outline.md) | Statement-of-work outline for a consolidation project |
-
 
 ---
 
@@ -52,6 +64,15 @@ Pricing discovery separately from execution protects both sides: nobody commits 
 | Domains | Every domain, where DNS is hosted, who can change it |
 | Residency | Data location of each tenant (confirm the regional tenant really is in-region) |
 
+Run once per source tenant (and the regional tenant):
+```powershell
+# The script connects to Graph and Exchange Online for the tenant you sign in to
+# Graph scopes: User.Read.All, Group.Read.All, Organization.Read.All, Domain.Read.All
+.\scripts\Get-TenantInventory.ps1 -Label TenantA -OutDir .\inventory
+.\scripts\Get-TenantInventory.ps1 -Label TenantB -OutDir .\inventory -SkipMailboxSizes   # faster first pass
+```
+Device join state for the "how many are Entra-joined?" question: Intune admin center → Devices → All devices → export, or Entra admin center → Devices → All devices (Join type column).
+
 ### Questions
 1. Which tenant becomes the **central** tenant, and why (license, size, residency)?
 2. Is the "~80% of devices are Entra-joined" assumption true? **Verify with a report.** Device moves are the costliest part.
@@ -59,7 +80,7 @@ Pricing discovery separately from execution protects both sides: nobody commits 
 4. Slack: direct messages archived or migrated? Where must the archive live?
 
 ### Output
-A **Discovery Report**: counts, risks, tooling choice, cutover approach, **pilot group**, wave plan, validated Part B hours.
+A **Discovery Report**: counts, risks, tooling choice, cutover approach, **pilot group**, wave plan, validated Part B hours. Statement-of-work structure: [`templates/sow-outline.md`](templates/sow-outline.md).
 
 ---
 
@@ -84,7 +105,7 @@ A **Discovery Report**: counts, risks, tooling choice, cutover approach, **pilot
 | B3 – Production waves + hypercare | 4–8 | All users and laptops migrated |
 | B4 – Multitenant organization | 6–8 | Cross-tenant chat/meetings/files validated |
 | C – Slack → Teams (opt.) | 6–10 | Slack read-only; Teams live |
-| B5 – Decommission & handover | 8–10 | Source tenants retired |
+| B5 – Decommission & close-out | 8–10 | Source tenants retired |
 
 ### Prerequisites
 Global Admin (or agreed least privilege) in every tenant; Slack Org Owner; DNS access or a named DNS contact for each window; licensing in place (e.g. Business Premium or E3/E5 for the baseline).
@@ -94,10 +115,10 @@ Global Admin (or agreed least privilege) in every tenant; Slack Org Owner; DNS a
 ## 4. Deployment / configuration
 
 ### B1 — Target prep
-Licenses, groups, Teams/sites structure, Intune + Autopilot profiles, CA policies (report-only first), migration tool projects.
+Licenses, groups, Teams/sites structure, Intune + Autopilot profiles, CA policies (report-only first), migration tool projects. Group the source tenants into waves with [`docs/wave-planning.md`](docs/wave-planning.md) (includes the per-wave checklist).
 
 ### B2/B3 — Each wave
-Identical to the [tenant-to-tenant guide](https://github.com/kumarxanuj/m365-tenant-to-tenant-migration-bittitan): pre-stage → domain move (per source domain) → delta → devices via Autopilot → hypercare.
+Identical to the [tenant-to-tenant guide](https://github.com/anujxkumar/m365-tenant-to-tenant-migration-bittitan): pre-stage → domain move (per source domain) → delta → devices via Autopilot → hypercare.
 
 ### B4 — Multitenant organization (central ↔ regional)
 1. **Cross-tenant access settings** in both tenants: add the other tenant as an organization; allow inbound/outbound B2B collaboration; **trust MFA and compliant/hybrid-joined device claims**.
@@ -105,13 +126,20 @@ Identical to the [tenant-to-tenant guide](https://github.com/kumarxanuj/m365-ten
 3. **MTO**: create the multitenant organization in the owner tenant, invite the other tenant, accept, then confirm that people search works in Teams/Outlook.
 4. Validate chat, presence, meetings and file sharing both ways. (Allow ~4 h for testing.)
 
+Portal steps and what users see: [`docs/mto-step-by-step.md`](docs/mto-step-by-step.md). Check the state from either tenant:
+```powershell
+# Read-only: MTO membership and cross-tenant access partners
+Connect-MgGraph -Scopes 'MultiTenantOrganization.Read.All','Policy.Read.All'
+.\scripts\Get-MtoStatus.ps1
+```
+
 > No mailboxes or files move between these two tenants. That is the point of MTO here.
 
 ### C — Slack → Teams
-Export the workspace (plan tier dictates DM export) → migrate channels to Teams in the **regional** tenant → archive DMs in-region → set Slack read-only.
+Export the workspace (plan tier dictates DM export) → migrate channels to Teams in the **regional** tenant → archive DMs in-region → set Slack read-only. Channel mapping and what can't move: [`docs/slack-to-teams.md`](docs/slack-to-teams.md).
 
 ### B5 — Decommission
-Remove licenses → hold period → delete source tenants; deliver handover.
+Remove licenses → hold period → delete source tenants.
 
 ---
 
@@ -148,5 +176,24 @@ Per wave: before the domain moves, stop; after it moves, fix forward (see the T2
 3. Devices are the long pole in a consolidation. Verify the join state first.
 4. Apply the security baseline before users move, not after.
 
-## 9. Handover
-Discovery Report, wave reports, MTO configuration record, baseline policy export, decommission confirmation.
+## 9. Close-out
+- [ ] Discovery Report and wave reports filed
+- [ ] MTO configuration recorded (`Get-MtoStatus.ps1` output from both tenants)
+- [ ] Security baseline policies exported
+- [ ] Source tenant deletion confirmed
+
+---
+
+## References
+**Microsoft Learn**
+- [Multitenant organizations overview (Entra)](https://learn.microsoft.com/entra/identity/multi-tenant-organizations/overview)
+- [Plan a multitenant organization in Microsoft 365](https://learn.microsoft.com/microsoft-365/enterprise/plan-multi-tenant-org-overview) · [Set up](https://learn.microsoft.com/microsoft-365/enterprise/set-up-multi-tenant-org) · [Synchronize users](https://learn.microsoft.com/microsoft-365/enterprise/sync-users-multi-tenant-orgs) · [People search](https://learn.microsoft.com/microsoft-365/enterprise/multi-tenant-people-search)
+- [Cross-tenant synchronization overview](https://learn.microsoft.com/entra/identity/multi-tenant-organizations/cross-tenant-synchronization-overview) · [Configure](https://learn.microsoft.com/entra/identity/multi-tenant-organizations/cross-tenant-synchronization-configure)
+- [Cross-tenant access settings for B2B collaboration](https://learn.microsoft.com/entra/external-id/cross-tenant-access-settings-b2b-collaboration)
+- [multiTenantOrganization resource (Graph)](https://learn.microsoft.com/graph/api/resources/multitenantorganization) · [Connect-MgGraph](https://learn.microsoft.com/powershell/module/microsoft.graph.authentication/connect-mggraph)
+- [Data location of Microsoft 365 services](https://learn.microsoft.com/microsoft-365/enterprise/m365-dr-services-data-location)
+- [Windows Autopilot overview](https://learn.microsoft.com/autopilot/overview)
+- [Migrate from Slack to Microsoft Teams](https://learn.microsoft.com/microsoftteams/migrate-slack-to-teams)
+
+**Related guide in this portfolio**
+- [M365 tenant-to-tenant migration with BitTitan](https://github.com/anujxkumar/m365-tenant-to-tenant-migration-bittitan)
