@@ -3,6 +3,13 @@
 > **Use this when:** an organization grew by acquisition and runs several M365 tenants that must become one, except one business unit that must keep its data in-region (e.g. the EU) but still collaborate as one company.
 > **Platforms:** Microsoft 365, Entra ID cross-tenant sync / MTO, Intune, a third-party migration tool, Slack → Teams  ·  **Effort:** ~10-week program  ·  **Risk:** High
 
+> [!NOTE]
+> **In plain words:** When a company buys other companies, it often ends up with several separate Microsoft 365 setups. This guide merges them into one, except for one regional unit that must keep its data in its own region, and links that one back so everyone still works as one company: one directory, shared Teams and calendars.
+>
+> **Who it helps:** Organisations growing by acquisition.  
+> **What you end up with:** One main tenant plus a linked regional tenant, working as one company.  
+> **Real-world size:** About a 10-week programme. The risk is high, so the discovery phase is priced and planned first.
+
 ## Contents
 - [Repository contents](#repository-contents)
 - [1. Overview & scope](#1-overview--scope)
