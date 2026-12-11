@@ -191,6 +191,14 @@ Per wave: before the domain moves, stop; after it moves, fix forward (see the T2
 
 ---
 
+## Symptoms and error messages this guide helps with
+
+If you searched for one of these, you're in the right place:
+
+- **Merge Microsoft 365 tenants or use a Multi-Tenant Organization (MTO)?**: Decision guide.
+- **Cross-tenant synchronization in Microsoft Entra ID**: How MTO uses it.
+- **See people from another tenant in Teams and people search**: MTO collaboration features.
+
 ## References
 **Microsoft Learn**
 - [Multitenant organizations overview (Entra)](https://learn.microsoft.com/entra/identity/multi-tenant-organizations/overview)
